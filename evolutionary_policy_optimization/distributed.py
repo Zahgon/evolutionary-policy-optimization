@@ -12,10 +12,10 @@ def exists(val):
     return val is not None
 
 def default(val, d):
-    return val if exists(val) else d
+    pass
 
 def divisible_by(num, den):
-    return (num % den) == 0
+    pass
 
 def pad_dim_to(t, length, dim = 0):
     pad_length = length - t.shape[dim]

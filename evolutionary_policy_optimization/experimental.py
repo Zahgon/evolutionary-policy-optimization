@@ -147,21 +147,16 @@ class PopulationWrapper(Module):
         self.param_values = ParameterList(list(pop_params.values()))
 
         def _forward(params, data):
-            return functional_call(net, params, data)
+            pass
 
         self.forward_pop_nets = vmap(_forward, in_dims = (0, None))
 
     @property
     def pop_params(self):
-        return dict(zip(self.param_names, self.param_values))
+        pass
 
     def individual(self, id) -> Module:
-        assert 0 <= id < self.pop_size
-        state_dict = {key: param[id] for key, param in self.pop_params.items()}
-
-        net = deepcopy(self.net)
-        net.load_state_dict(state_dict)
-        return net
+        pass
 
     def parameters(self):
         return self.pop_params.values()
@@ -170,34 +165,7 @@ class PopulationWrapper(Module):
         self,
         fitnesses
     ):
-        fitnesses = reduce(fitnesses, 'b p -> p', 'mean') # average across samples
-
-        num_selected = self.num_selected
-
-        # selection
-
-        sel_fitnesses, sel_indices = fitnesses.topk(num_selected, dim = -1)
-
-        # tournaments
-
-        tourn_ids = torch.randn((self.num_offsprings, self.tournament_size)).argsort(dim = -1)
-        tourn_scores = sel_fitnesses[tourn_ids]
-
-        winner_ids = tourn_scores.topk(2, dim = -1).indices
-        winner_ids = rearrange(winner_ids, 'offsprings couple -> couple offsprings')
-        parent_ids = sel_indices[winner_ids]
-
-        # crossover
-
-        for param in self.param_values:
-            parents = param[sel_indices]
-            parent1, parent2 = param[parent_ids]
-
-            children = parent1.lerp_(parent2, uniform(0.25, 0.75))
-
-            pop = torch.cat((parents, children))
-
-            param.data.copy_(pop)
+        pass
 
     def forward(
         self,
@@ -209,31 +177,7 @@ class PopulationWrapper(Module):
     ):
         # if `individual_id` passed in, will forward for only that one network
 
-        if exists(individual_id):
-            assert 0 <= individual_id < self.pop_size
-            params = {key: param[individual_id] for key, param in self.pop_params.items()}
-            return functional_call(self.net, params, data)
-
-        out = self.forward_pop_nets(dict(self.pop_params), data)
-
-        if not exists(labels):
-            return out
-
-        logits = out
-        pop_size = logits.shape[0]
-
-        losses = F.cross_entropy(
-            rearrange(logits, 'p b ... l -> (p b) l ...'),
-            repeat(labels, 'b ... -> (p b) ...', p = pop_size),
-            reduction = 'none'
-        )
-
-        losses = rearrange(losses, '(p b) ... -> p b ...', p = pop_size)
-
-        if not return_logits_with_loss:
-            return losses
-
-        return losses, logits
+        pass
 
 # test
 

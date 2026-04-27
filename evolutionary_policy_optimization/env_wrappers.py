@@ -12,16 +12,13 @@ class GymnasiumEnvWrapper(Module):
         self.env = env
 
     def reset(self, *args, **kwargs):
-        return self.env.reset(*args, **kwargs)
+        pass
 
     def step(self, *args, **kwargs):
-        return self.env.step(*args, **kwargs)
+        pass
 
     def to_agent_hparams(self):
-        return dict(
-            dim_state = self.env.observation_space.shape[0],
-            actor_num_actions = self.env.action_space.n
-        )
+        pass
 
     def to_epo_agent(
         self,
@@ -29,8 +26,4 @@ class GymnasiumEnvWrapper(Module):
         **kwargs
     ) -> Agent:
 
-        return create_agent(
-            *args,
-            **self.to_agent_hparams(),
-            **kwargs
-        )
+        pass

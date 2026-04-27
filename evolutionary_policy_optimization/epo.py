@@ -50,64 +50,35 @@ def exists(v):
     return v is not None
 
 def default(v, d):
-    return v if exists(v) else d
+    pass
 
 def identity(t, *args, **kwargs):
-    return t
+    pass
 
 def xnor(x, y):
-    return not (x ^ y)
+    pass
 
 def divisible_by(num, den):
-    return (num % den) == 0
+    pass
 
 def to_device(inp, device):
-    return tree_map(lambda t: t.to(device) if is_tensor(t) else t, inp)
+    pass
 
 def maybe(fn):
 
     @wraps(fn)
-    def decorated(inp, *args, **kwargs):
-        if not exists(inp):
-            return None
-
-        return fn(inp, *args, **kwargs)
-
-    return decorated
+    pass
 
 def interface_torch_numpy(fn, device):
     # for a given function, move all inputs from torch tensor to numpy, and all outputs from numpy to torch tensor
 
     @maybe
-    def to_torch_tensor(t):
-        if isinstance(t, (np.ndarray, np.float64)):
-            t = from_numpy(np.array(t))
-        elif isinstance(t, (float, int, bool)):
-            t = tensor(t)
-
-        return t.to(device)
-
-    @wraps(fn)
-    def decorated_fn(*args, **kwargs):
-
-        args, kwargs = tree_map(lambda t: t.cpu().numpy() if is_tensor(t) else t, (args, kwargs))
-
-        out = fn(*args, **kwargs)
-
-        out = tree_map(to_torch_tensor, out)
-        return out
-
-    return decorated_fn
+    pass
 
 def move_input_tensors_to_device(fn):
 
     @wraps(fn)
-    def decorated_fn(self, *args, **kwargs):
-        args, kwargs = tree_map(lambda t: t.to(self.device) if is_tensor(t) else t, (args, kwargs))
-
-        return fn(self, *args, **kwargs)
-
-    return decorated_fn
+    pass
 
 # tensor helpers
 
@@ -115,47 +86,30 @@ def l2norm(t, dim = -1):
     return F.normalize(t, p = 2, dim = dim)
 
 def batch_randperm(shape, device):
-    return torch.randn(shape, device = device).argsort(dim = -1)
+    pass
 
 def log(t, eps = 1e-20):
-    return t.clamp(min = eps).log()
+    pass
 
 def gumbel_noise(t):
-    return -log(-log(torch.rand_like(t)))
+    pass
 
 def gumbel_sample(t, temperature = 1.):
-    is_greedy = temperature <= 0.
-
-    if not is_greedy:
-        t = (t / temperature) + gumbel_noise(t)
-
-    return t.argmax(dim = -1)
+    pass
 
 def calc_entropy(logits):
-    prob = logits.softmax(dim = -1)
-    return -(prob * log(prob)).sum(dim = -1)
+    pass
 
 def gather_log_prob(
     logits, # Float[b l]
     indices # Int[b]
 ): # Float[b]
-    indices = rearrange(indices, '... -> ... 1')
-    log_probs = logits.log_softmax(dim = -1)
-    log_prob = log_probs.gather(-1, indices)
-    return rearrange(log_prob, '... 1 -> ...')
+    pass
 
 def temp_batch_dim(fn):
 
     @wraps(fn)
-    def inner(*args, **kwargs):
-        args, kwargs = tree_map(lambda t: rearrange(t, '... -> 1 ...') if is_tensor(t) else t, (args, kwargs))
-
-        out = fn(*args, **kwargs)
-
-        out = tree_map(lambda t: rearrange(t, '1 ... -> ...') if is_tensor(t) else t, out)
-        return out
-
-    return inner
+    pass
 
 # plasticity related
 
@@ -184,7 +138,7 @@ def get_fitness_scores(
     cum_rewards, # Float['gene episodes']
     memories
 ): # Float['gene']
-    return cum_rewards.sum(dim = -1) # sum all rewards across episodes, but could override this function for normalizing with whatever
+    pass
 
 # generalized advantage estimate
 
@@ -196,17 +150,7 @@ def calc_generalized_advantage_estimate(
     lam = 0.95,
     use_accelerated = None
 ):
-    use_accelerated = default(use_accelerated, rewards.is_cuda)
-
-    values = F.pad(values, (0, 1), value = 0.)
-    values, values_next = values[:-1], values[1:]
-
-    delta = rewards + gamma * values_next * masks - values
-    gates = gamma * lam * masks
-
-    scan = AssocScan(reverse = True, use_accelerated = use_accelerated)
-
-    return scan(gates, delta)
+    pass
 
 # evolution related functions
 
@@ -216,39 +160,14 @@ def crossover_latents(
     random = False,
     l2norm_output = False
 ):
-    assert parent1.shape == parent2.shape
-
-    if random:
-        assert not exists(weight)
-        weight = torch.randn_like(parent1).sigmoid()
-    else:
-        weight = default(weight, 0.5) # they do a simple averaging for the latents as crossover, but allow for random interpolation, as well extend this work for tournament selection, where same set of parents may be re-selected
-
-    child = torch.lerp(parent1, parent2, weight)
-
-    if not l2norm_output:
-        return child
-
-    return l2norm(child)
+    pass
 
 def mutation(
     latents,
     mutation_strength = 1.,
     l2norm_output = False
 ):
-    mutations = torch.randn_like(latents)
-
-    if is_tensor(mutation_strength):
-        mutations = einx.multiply('b, b ...', mutation_strength, mutations)
-    else:
-        mutations *= mutation_strength
-
-    mutated = latents + mutations
-
-    if not l2norm_output:
-        return mutated
-
-    return l2norm(mutated)
+    pass
 
 # drawing mutation strengths from power law distribution
 # proposed by https://arxiv.org/abs/1703.03334
@@ -281,16 +200,7 @@ class PowerLawDist(Module):
         self.register_buffer('values', values)
 
     def forward(self, shape):
-        device = self.cdf.device
-
-        uniform = torch.rand(shape, device = device)
-
-        sampled = torch.searchsorted(self.cdf, uniform)
-
-        if not exists(self.values):
-            return sampled
-
-        return self.values[sampled]
+        pass
 
 # FiLM for latent to mlp conditioning
 
@@ -304,9 +214,7 @@ class FiLM(Module):
         nn.init.zeros_(self.to_beta.weight)
 
     def forward(self, x, cond):
-        gamma, beta = self.to_gamma(cond), self.to_beta(cond)
-
-        return x * (gamma + 1.) + beta
+        pass
 
 # layer integrated memory
 
@@ -331,14 +239,7 @@ class DynamicLIMe(Module):
         hiddens
     ):
 
-        if not is_tensor(hiddens):
-            hiddens = stack(hiddens)
-
-        assert hiddens.shape[0] == self.num_layers, f'expected hiddens to have {self.num_layers} layers but received {tuple(hiddens.shape)} instead (first dimension must be layers)'
-
-        weights = self.to_weights(x)
-
-        return einsum(hiddens, weights, 'l b d, b l -> b d')
+        pass
 
 # state normalization
 
@@ -362,30 +263,7 @@ class StateNorm(Module):
         self,
         state
     ):
-        assert state.shape[-1] == self.dim, f'expected feature dimension of {self.dim} but received {x.shape[-1]}'
-
-        time = self.step.item()
-        mean = self.running_mean
-        variance = self.running_variance
-
-        normed = (state - mean) / variance.sqrt().clamp(min = self.eps)
-
-        if not self.training:
-            return normed
-
-        # update running mean and variance
-
-        new_obs_mean = reduce(state, '... d -> d', 'mean')
-        delta = new_obs_mean - mean
-
-        new_mean = mean + delta / time
-        new_variance = (time - 1) / time * (variance + (delta ** 2) / time)
-
-        self.step.add_(1)
-        self.running_mean.copy_(new_mean)
-        self.running_variance.copy_(new_variance)
-
-        return normed
+        pass
 
 # style mapping network from StyleGAN2
 # https://arxiv.org/abs/1912.04958
@@ -408,8 +286,7 @@ class EqualLinear(Module):
         self,
         input
     ):
-        weight, bias = tuple(t * self.lr_mul for t in (self.weight, self.bias))
-        return F.linear(input, weight, bias = bias)
+        pass
 
 class LatentMappingNetwork(Module):
     def __init__(
@@ -432,7 +309,7 @@ class LatentMappingNetwork(Module):
         self.net = nn.Sequential(*layers)
 
     def forward(self, x):
-        return self.net(x)
+        pass
 
 # simple MLP networks, but with latent variables
 # the latent variables are the "genes" with the rest of the network as the scaffold for "gene expression" - as suggested in the paper
@@ -499,40 +376,7 @@ class MLP(Module):
         x,
         latent = None
     ):
-        batch = x.shape[0]
-
-        assert xnor(self.needs_latent, exists(latent))
-
-        if exists(latent):
-            # start with naive concatenative conditioning
-            # but will also offer some alternatives once a spark is seen (film, adaptive linear from stylegan, etc)
-
-            latent = self.encode_latent(latent)
-
-            if latent.ndim == 1:
-                latent = repeat(latent, 'd -> b d', b = batch)
-
-            assert latent.shape[0] == x.shape[0], f'received state with batch size {x.shape[0]} but latent ids received had batch size {latent_id.shape[0]}'
-
-        # layers
-
-        prev_layer_inputs = [x]
-
-        for lime, film, layer in self.layers:
-
-            layer_inp = x
-
-            if exists(lime):
-                layer_inp = lime(x, prev_layer_inputs)
-
-            if exists(film):
-                layer_inp = film(layer_inp, latent)
-
-            x = layer(layer_inp) + x
-
-            prev_layer_inputs.append(x)
-
-        return self.final_lime(x, prev_layer_inputs)
+        pass
 
 # discriminator for predicting latent code from states and actions (DIAYN - Eysenbach et al. 2018)
 
@@ -557,14 +401,10 @@ class DiversityDiscr(Module):
         )
 
     def reset_parameters(self):
-        for module in self.modules():
-            if isinstance(module, (nn.Linear, nn.LayerNorm, nn.RMSNorm, nn.Embedding)):
-                module.reset_parameters()
+        pass
 
     def forward(self, state, action):
-        state_embed = self.state_proj(state)
-        action_embed = self.action_embed(action)
-        return self.net((state_embed, action_embed))
+        pass
 
 # actor, critic, and agent (actor + critic)
 # eventually, should just create a separate repo and aggregate all the MLP related architectures
@@ -602,16 +442,7 @@ class Actor(Module):
         state,
         latent
     ):
-        if exists(self.state_norm):
-            with torch.no_grad():
-                self.state_norm.eval()
-                state = self.state_norm(state)
-
-        hidden = self.init_layer(state)
-
-        hidden = self.mlp(hidden, latent)
-
-        return self.to_out(hidden)
+        pass
 
 class Critic(Module):
     def __init__(
@@ -666,43 +497,7 @@ class Critic(Module):
         use_improved = True
     ):
 
-        if exists(self.state_norm):
-            with torch.no_grad():
-                self.state_norm.eval()
-                state = self.state_norm(state)
-
-        logits = self.forward(state, latent, return_logits = True)
-
-        value = self.maybe_bins_to_value(logits)
-
-        loss_fn = partial(self.loss_fn, reduction = 'none')
-
-        if use_improved:
-            old_values_lo = old_values - eps_clip
-            old_values_hi = old_values + eps_clip
-
-            clipped_target = target.clamp(old_values_lo, old_values_hi)
-
-            def is_between(lo, hi):
-                return (lo < value) & (value < hi)
-
-            clipped_loss = loss_fn(logits, clipped_target)
-            loss = loss_fn(logits, target)
-
-            value_loss = torch.where(
-                is_between(target, old_values_lo) | is_between(old_values_hi, target),
-                0.,
-                torch.min(loss, clipped_loss)
-            )
-        else:
-            clipped_value = old_values + (value - old_values).clamp(-eps_clip, eps_clip)
-
-            loss = loss_fn(logits, target)
-            clipped_loss = loss_fn(clipped_value, target)
-
-            value_loss = torch.max(loss, clipped_loss)
-
-        return value_loss.mean()
+        pass
 
     def forward(
         self,
@@ -711,14 +506,7 @@ class Critic(Module):
         return_logits = False
     ):
 
-        hidden = self.init_layer(state)
-
-        hidden = self.mlp(hidden, latent)
-
-        hidden = self.final_norm(hidden)
-
-        pred_kwargs = dict(return_logits = return_logits) if not self.use_regression else dict()
-        return self.to_pred(hidden, **pred_kwargs)
+        pass
 
 # criteria for running genetic algorithm
 
@@ -737,7 +525,7 @@ class ShouldRunGeneticAlgorithm(Module):
         # however, this equation does not make much sense to me if fitness increases unbounded
         # just let it be customizable, and offer a variant where mean and variance is over some threshold (could account for skew too)
 
-        return (fitnesses.amax(dim = -1) - fitnesses.amin(dim = -1)) > (self.gamma * torch.median(fitnesses, dim = -1).values)
+        pass
 
 # classes
 
@@ -827,14 +615,10 @@ class LatentGenePool(Module):
     def get_distance(self):
         # returns latent euclidean distance as proxy for diversity
 
-        latents = rearrange(self.latents, '(i p) g -> i p g', i = self.num_islands)
-
-        distance = torch.cdist(latents, latents)
-
-        return distance
+        pass
 
     def advance_step_(self):
-        self.step.add_(1)
+        pass
 
     def firefly_step(
         self,
@@ -843,43 +627,7 @@ class LatentGenePool(Module):
         gamma = 1.,           # controls light intensity decay over distance - setting this to zero will make firefly equivalent to vanilla PSO
         inplace = True,
     ):
-        islands = self.num_islands
-        fireflies = self.latents # the latents are the fireflies
-
-        assert fitness.shape[0] == fireflies.shape[0]
-
-        fitness = rearrange(fitness, '(i p) -> i p', i = islands)
-        fireflies = rearrange(fireflies, '(i p) ... -> i p ...', i = islands)
-
-        # fireflies with lower light intensity (high cost) moves towards the higher intensity (lower cost)
-
-        move_mask = einx.less('i x, i y -> i x y', fitness, fitness)
-
-        # get vectors of fireflies to one another
-        # calculate distance and the beta
-
-        delta_positions = einx.subtract('i y ... d, i x ... d -> i x y ... d', fireflies, fireflies)
-
-        distance = delta_positions.norm(dim = -1)
-
-        betas = beta0 * (-gamma * distance ** 2).exp()
-
-        # move the fireflies according to attraction
-
-        fireflies += einsum(move_mask, betas, delta_positions, 'i x y, i x y ..., i x y ... -> i x ...')
-
-        # merge back the islands
-
-        fireflies = rearrange(fireflies, 'i p ... -> (i p) ...')
-
-        # maybe fireflies on hypersphere
-
-        fireflies = self.maybe_l2norm(fireflies)
-
-        if not inplace:
-            return fireflies
-
-        self.latents.copy_(fireflies)
+        pass
 
     @torch.no_grad()
     # non-gradient optimization, at least, not on the individual level (taken care of by rl component)
@@ -890,149 +638,7 @@ class LatentGenePool(Module):
         migrate = None # trigger a migration in the setting of multiple islands, the loop outside will need to have some `migrate_every` hyperparameter
     ):
 
-        device = self.latents.device
-
-        maybe_sync_seed(device)
-
-        if not divisible_by(self.step.item(), self.apply_genetic_algorithm_every):
-            self.advance_step_()
-
-            if inplace:
-                return False, None
-
-            return False, self.latents
-
-        """
-        i - islands
-        p - population
-        g - gene dimension
-        n - number of genes per individual
-        t - num tournament participants
-        """
-
-        islands = self.num_islands
-        tournament_participants = self.num_tournament_participants
-
-        assert self.num_latents > 1
-
-        genes = self.latents # the latents are the genes
-
-        pop_size = genes.shape[0]
-        assert pop_size == fitness.shape[0]
-
-        pop_size_per_island = pop_size // islands
-
-        # split out the islands
-
-        fitness = rearrange(fitness, '(i p) -> i p', i = islands)
-
-        # from the fitness, decide whether to actually run the genetic algorithm or not
-
-        should_update_per_island = self.should_run_genetic_algorithm(fitness)
-
-        if not should_update_per_island.any():
-            if inplace:
-                return False, None
-
-            return False, genes
-
-        genes = rearrange(genes, '(i p) ... -> i p ...', i = islands)
-
-        orig_genes = genes
-
-        # 1. natural selection is simple in silico
-        # you sort the population by the fitness and slice off the least fit end
-
-        sorted_indices = fitness.sort(dim = -1).indices
-        natural_selected_indices = sorted_indices[..., -self.num_natural_selected:]
-        natural_select_gene_indices = repeat(natural_selected_indices, '... -> ... g', g = genes.shape[-1])
-
-        genes, fitness = genes.gather(1, natural_select_gene_indices), fitness.gather(1, natural_selected_indices)
-
-        # 2. for finding pairs of parents to replete gene pool, we will go with the popular tournament strategy
-
-        tournament_shape = (islands, pop_size_per_island - self.num_natural_selected, self.num_natural_selected) # (island, num children needed, natural selected population to be bred)
-
-        rand_tournament_gene_ids = batch_randperm(tournament_shape, device)[..., :tournament_participants]
-        rand_tournament_gene_ids_for_gather = rearrange(rand_tournament_gene_ids, 'i p t -> i (p t)')
-
-        participant_fitness = fitness.gather(1, rand_tournament_gene_ids_for_gather)
-        participant_fitness = rearrange(participant_fitness, 'i (p t) -> i p t', t = tournament_participants)
-
-        parent_indices_at_tournament = participant_fitness.topk(2, dim = -1).indices
-        parent_gene_ids = rand_tournament_gene_ids.gather(-1, parent_indices_at_tournament)
-
-        parent_gene_ids_for_gather = repeat(parent_gene_ids, 'i p parents -> i (p parents) g', g = genes.shape[-1])
-
-        parents = genes.gather(1, parent_gene_ids_for_gather)
-        parents = rearrange(parents, 'i (p parents) ... -> i p parents ...', parents = 2)
-
-        # 3. do a crossover of the parents - in their case they went for a simple averaging, but since we are doing tournament style and the same pair of parents may be re-selected, lets make it random interpolation
-
-        parent1, parent2 = parents.unbind(dim = 2)
-        children = crossover_latents(parent1, parent2, random = self.crossover_random)
-
-        # append children to gene pool
-
-        genes = cat((children, genes), dim = 1)
-
-        # 4. they use the elitism strategy to protect best performing genes from being changed
-
-        if self.has_elites:
-            genes, elites = genes[:, :-self.num_elites], genes[:, -self.num_elites:]
-
-        # 5. mutate with gaussian noise
-
-        if exists(self.mutation_strength_sampler):
-            mutation_strength = self.mutation_strength_sampler(genes.shape[:1])
-        else:
-            mutation_strength = self.mutation_strength
-
-        genes = mutation(genes, mutation_strength = mutation_strength)
-
-        # 6. maybe migration
-
-        migrate = self.can_migrate and default(migrate, divisible_by(self.step.item(), self.migrate_every))
-
-        if migrate:
-            randperm = torch.randn(genes.shape[:-1], device = device).argsort(dim = -1)
-
-            migrate_mask = randperm < self.num_migrate
-
-            nonmigrants = rearrange(genes[~migrate_mask], '(i p) g -> i p g', i = islands)
-            migrants = rearrange(genes[migrate_mask], '(i p) g -> i p g', i = islands)
-            migrants = torch.roll(migrants, 1, dims = 0)
-
-            genes = cat((nonmigrants, migrants), dim = 1)
-
-        # add back the elites
-
-        if self.has_elites:
-            genes = cat((genes, elites), dim = 1)
-
-        genes = self.maybe_l2norm(genes)
-
-        # account for criteria of whether to actually run GA or not
-
-        genes = einx.where('i, i ..., i ...', should_update_per_island, genes, orig_genes)
-
-        # merge island back into pop dimension
-
-        genes = rearrange(genes, 'i p ... -> (i p) ...')
-
-        ret = (True, genes)
-
-        if not inplace:
-            return ret
-
-        # store the genes for the next interaction with environment for new fitness values (a function of reward and other to be researched measures)
-
-        self.latents.copy_(genes)
-
-        self.advance_step_()
-
-        if inplace:
-            return ret
+        pass
 
     def forward(
         self,
@@ -1042,36 +648,7 @@ class LatentGenePool(Module):
         net_latent_kwarg_name = 'latent',
         **kwargs,
     ):
-        device = self.latents.device
-
-        # if only 1 latent, assume doing ablation and get lone gene
-
-        if not exists(latent_id) and self.num_latents == 1:
-            latent_id = 0
-
-        assert exists(latent_id)
-
-        if not is_tensor(latent_id):
-            latent_id = tensor(latent_id, device = device)
-
-        assert (0 <= latent_id).all() and (latent_id < self.num_latents).all()
-
-        # fetch latent
-
-        latent = self.latents[latent_id]
-
-        latent = self.maybe_l2norm(latent)
-
-        if not exists(net):
-            return latent
-
-        latent_kwarg = {net_latent_kwarg_name: latent}
-
-        return net(
-            *args,
-            **latent_kwarg,
-            **kwargs
-        )
+        pass
 
 # agent class
 
@@ -1275,72 +852,20 @@ class Agent(Module):
 
     @property
     def device(self):
-        return self.step.device
+        pass
 
     @property
     def unwrapped_latent_gene_pool(self):
-        return self.unwrap_model(self.latent_gene_pool)
+        pass
 
     def log(self, **data_kwargs):
-        if not self.wrap_with_accelerate:
-            return
-
-        self.accelerate.log(data_kwargs, step = self.step)
+        pass
 
     def save(self, path, overwrite = False):
-        path = Path(path)
-        unwrap = self.unwrap_model
-        unwrap_optim = lambda opt: opt.optimizer if hasattr(opt, 'optimizer') else opt
-
-        assert not path.exists() or overwrite
-
-        pkg = dict(
-            actor = unwrap(self.actor).state_dict(),
-            critic = unwrap(self.critic).state_dict(),
-            critic_ema = self.critic_ema.state_dict() if self.use_critic_ema else None,
-            latents = unwrap(self.latent_gene_pool).state_dict() if self.has_latent_genes else None,
-            diversity_discr = unwrap(self.diversity_discr).state_dict() if self.use_diversity_discr else None,
-            has_diversity_discr_warmed_up = self.has_diversity_discr_warmed_up.item(),
-            actor_optim = unwrap_optim(self.actor_optim).state_dict(),
-            critic_optim = unwrap_optim(self.critic_optim).state_dict(),
-            latent_optim = unwrap_optim(self.latent_optim).state_dict() if exists(self.latent_optim) else None,
-            diversity_discr_optim = unwrap_optim(self.diversity_discr_optim).state_dict() if self.use_diversity_discr else None,
-        )
-
-        torch.save(pkg, str(path))
+        pass
 
     def load(self, path):
-        unwrap = self.unwrap_model
-        unwrap_optim = lambda opt: opt.optimizer if hasattr(opt, 'optimizer') else opt
-        path = Path(path)
-
-        assert path.exists()
-
-        pkg = torch.load(str(path), weights_only = True)
-
-        unwrap(self.actor).load_state_dict(pkg['actor'])
-        unwrap(self.critic).load_state_dict(pkg['critic'])
-
-        if self.use_critic_ema:
-            self.critic_ema.load_state_dict(pkg['critic_ema'])
-
-        if 'latents' in pkg and exists(pkg['latents']):
-            self.latent_gene_pool.load_state_dict(pkg['latents'])
-
-        if self.use_diversity_discr and 'diversity_discr' in pkg and exists(pkg['diversity_discr']):
-            unwrap(self.diversity_discr).load_state_dict(pkg['diversity_discr'])
-
-        if 'has_diversity_discr_warmed_up' in pkg:
-            self.has_diversity_discr_warmed_up.copy_(tensor(pkg['has_diversity_discr_warmed_up']))
-
-        unwrap_optim(self.actor_optim).load_state_dict(pkg['actor_optim'])
-        unwrap_optim(self.critic_optim).load_state_dict(pkg['critic_optim'])
-
-        if 'latent_optim' in pkg and exists(pkg['latent_optim']):
-            unwrap_optim(self.latent_optim).load_state_dict(pkg['latent_optim'])
-
-        if self.use_diversity_discr and 'diversity_discr_optim' in pkg and exists(pkg['diversity_discr_optim']):
-            unwrap_optim(self.diversity_discr_optim).load_state_dict(pkg['diversity_discr_optim'])
+        pass
 
     @move_input_tensors_to_device
     def get_actor_actions(
@@ -1352,21 +877,7 @@ class Agent(Module):
         temperature = 1.,
         use_unwrapped_model = False
     ):
-        maybe_unwrap = identity if not use_unwrapped_model else self.unwrap_model
-
-        if not exists(latent) and exists(latent_id):
-            latent = maybe_unwrap(self.latent_gene_pool)(latent_id = latent_id)
-
-        logits = maybe_unwrap(self.actor)(state, latent)
-
-        if not sample:
-            return logits
-
-        actions = gumbel_sample(logits, temperature = temperature)
-
-        log_probs = gather_log_prob(logits, actions)
-
-        return actions, log_probs
+        pass
 
     @move_input_tensors_to_device
     def get_critic_values(
@@ -1378,26 +889,13 @@ class Agent(Module):
         use_unwrapped_model = False
     ):
 
-        maybe_unwrap = identity if not use_unwrapped_model else self.unwrap_model
-
-        if not exists(latent) and exists(latent_id):
-            latent = maybe_unwrap(self.latent_gene_pool)(latent_id = latent_id)
-
-        critic_forward = maybe_unwrap(self.critic)
-
-        if use_ema_if_available and self.use_critic_ema:
-            critic_forward = self.critic_ema
-
-        return critic_forward(state, latent)
+        pass
 
     def update_latent_gene_pool_(
         self,
         fitnesses
     ):
-        if not self.has_latent_genes:
-            return
-
-        return self.latent_gene_pool.genetic_algorithm_step(fitnesses)
+        pass
 
     def learn_from(
         self,
@@ -1405,211 +903,7 @@ class Agent(Module):
         epochs = 2
 
     ):
-        memories_and_cumulative_rewards = to_device(memories_and_cumulative_rewards, self.device)
-
-        memories_list, rewards_per_latent_episode = memories_and_cumulative_rewards
-
-        # stack memories
-
-        memories = map(stack, zip(*memories_list))
-
-        memories_list.clear()
-
-        maybe_barrier()
-
-        if is_distributed():
-            memories = map(partial(all_gather_variable_dim, dim = 0), memories)
-
-            rewards_per_latent_episode = dist.all_reduce(rewards_per_latent_episode)
-
-        # calculate fitness scores
-
-        fitness_scores = self.get_fitness_scores(rewards_per_latent_episode, memories)
-
-        # process memories
-
-        (
-            episode_ids,
-            states,
-            latent_gene_ids,
-            actions,
-            log_probs,
-            rewards,
-            values,
-            dones
-        ) = memories
-
-        masks = 1. - dones.float()
-
-        # generalized advantage estimate
-
-        advantages = self.calc_gae(
-            rewards,
-            values,
-            masks,
-        )
-
-        # dataset and dataloader
-
-        valid_episode = episode_ids >= 0
-
-        dataset = TensorDataset(*[t[valid_episode] for t in (advantages, states, latent_gene_ids, actions, log_probs, values)])
-
-        dataloader = DataLoader(dataset, batch_size = self.batch_size, shuffle = True)
-
-        if self.wrap_with_accelerate:
-            dataloader = self.accelerate.prepare(dataloader)
-
-        # updating actor and critic
-
-        self.actor.train()
-        self.critic.train()
-
-        for _ in tqdm(range(epochs), desc = 'learning actor/critic epoch'):
-            for (
-                advantages,
-                states,
-                latent_gene_ids,
-                actions,
-                log_probs,
-                old_values
-            ) in dataloader:
-
-                if self.has_latent_genes:
-                    latents = self.latent_gene_pool(latent_id = latent_gene_ids)
-
-                    orig_latents = latents
-                    latents = latents.detach()
-                    latents.requires_grad_()
-                else:
-                    latents = None
-
-                # learn actor
-
-                logits = self.actor(states, latents)
-
-                actor_loss = self.actor_loss(logits, log_probs, actions, advantages, use_spo = self.use_spo)
-
-                actor_loss.backward()
-
-                if exists(self.has_grad_clip):
-                    self.clip_grad_norm_(self.actor.parameters(), self.max_grad_norm)
-
-                self.actor_optim.step()
-                self.actor_optim.zero_grad()
-
-                # learn critic with maybe classification loss
-
-                critic_loss = self.critic.forward_for_loss(
-                    states,
-                    latents,
-                    old_values = old_values,
-                    target = advantages + old_values,
-                    use_improved = self.use_improved_critic_loss,
-                    **self.critic_loss_kwargs
-                )
-
-                critic_loss.backward()
-
-                if exists(self.has_grad_clip):
-                    self.clip_grad_norm_(self.critic.parameters(), self.max_grad_norm)
-
-                self.critic_optim.step()
-                self.critic_optim.zero_grad()
-
-                # learn diversity discriminator
-
-                diversity_discr_loss = self.zero
-
-                if self.use_diversity_discr:
-                    diversity_discr_logits = self.diversity_discr(states, actions)
-                    diversity_discr_loss = F.cross_entropy(diversity_discr_logits, latent_gene_ids)
-
-                    diversity_discr_loss.backward()
-
-                    if exists(self.has_grad_clip):
-                        self.clip_grad_norm_(self.diversity_discr.parameters(), self.max_grad_norm)
-
-                    self.diversity_discr_optim.step()
-                    self.diversity_discr_optim.zero_grad()
-
-                # log actor critic loss
-
-                self.log(
-                    actor_loss = actor_loss.item(),
-                    critic_loss = critic_loss.item(),
-                    diversity_discr_loss = diversity_discr_loss.item(),
-                    fitness_scores = fitness_scores
-                )
-
-                # maybe ema update critic
-
-                if self.use_critic_ema:
-                    self.critic_ema.update()
-
-                # maybe update latents, if not frozen
-
-                if not self.has_latent_genes or self.latent_gene_pool.frozen_latents:
-                    continue
-
-                orig_latents.backward(latents.grad)
-
-                if self.has_diversity_loss:
-                    diversity = self.latent_gene_pool.get_distance()
-                    diversity_loss = (-diversity).tril(-1).exp().mean()
-
-                    (diversity_loss * self.diversity_aux_loss_weight).backward()
-
-                if exists(self.has_grad_clip):
-                    self.clip_grad_norm_(self.latent_gene_pool.parameters(), self.max_grad_norm)
-
-                self.latent_optim.step()
-                self.latent_optim.zero_grad()
-
-                if self.has_diversity_loss:
-                    self.log(
-                        diversity_loss = diversity_loss.item()
-                    )
-
-        # update state norm if needed
-
-        if exists(self.state_norm):
-            self.state_norm.train()
-
-            for _, states, *_ in tqdm(dataloader, desc = 'state norm learning'):
-                self.state_norm(states)
-
-        # update warmed up state for discriminator
-
-        if self.use_diversity_discr:
-            self.has_diversity_discr_warmed_up.copy_(tensor(True))
-
-        # apply evolution
-
-        if self.has_latent_genes:
-            should_update, _ = self.latent_gene_pool.genetic_algorithm_step(fitness_scores)
-
-            if self.use_diversity_discr and should_update:
-                self.has_diversity_discr_warmed_up.copy_(tensor(False))
-
-                # reset discriminator
-
-                unwrap = self.unwrap_model
-                unwrap(self.diversity_discr).reset_parameters()
-
-                # reset optimizer
-
-                self.diversity_discr_optim.state.clear()
-
-        # maybe shrink and perturb
-
-        if self.should_noise_weights and divisible_by(self.step.item(), self.shrink_and_perturb_every):
-            self.shrink_and_perturb_(self.actor)
-            self.shrink_and_perturb_(self.critic)
-
-        # increment step
-
-        self.step.add_(1)
+        pass
 
 # reinforcement learning related - ppo
 
@@ -1624,36 +918,7 @@ def actor_loss(
     norm_advantages = True,
     use_spo = False
 ):
-    batch = logits.shape[0]
-
-    log_probs = gather_log_prob(logits, actions)
-
-    ratio = (log_probs - old_log_probs).exp()
-
-    if norm_advantages:
-        advantages = F.layer_norm(advantages, (batch,), eps = eps)
-
-    if use_spo:
-        # simple policy optimization - line 14 Algorithm 1 https://arxiv.org/abs/2401.16025v9
-
-        actor_loss = - (
-            ratio * advantages -
-            advantages.abs() / (2 * eps_clip) * (ratio - 1.).square()
-        )
-    else:
-        # classic clipped surrogate loss from ppo
-
-        clipped_ratio = ratio.clamp(min = 1. - eps_clip, max = 1. + eps_clip)
-
-        actor_loss = -torch.min(clipped_ratio * advantages, ratio * advantages)
-
-    # add entropy loss for exploration
-
-    entropy = calc_entropy(logits)
-
-    entropy_aux_loss = -entropy_weight * entropy
-
-    return (actor_loss + entropy_aux_loss).mean()
+    pass
 
 # agent contains the actor, critic, and the latent genetic pool
 
@@ -1762,52 +1027,14 @@ class EPO(Module):
 
     @property
     def device(self):
-        return self.dummy.device
+        pass
 
     def rollouts_for_machine(
         self,
         fix_environ_across_latents = False
     ): # -> (<latent_id>, <episode_id>, <maybe synced env seed>) for the machine
 
-        num_latents = self.num_latents
-        episodes = self.episodes_per_latent
-        num_latent_episodes = num_latents * episodes
-
-        # if fixing environment across latents, compute all the environment seeds upfront for simplicity
-
-        environment_seeds = None
-
-        if fix_environ_across_latents:
-            environment_seeds = torch.randint(0, int(1e6), (episodes,))
-
-            if is_distributed():
-                dist.all_reduce(environment_seeds) # reduce sum as a way to synchronize. it's fine
-
-        # get number of machines, and this machine id
-
-        world_size, rank = get_world_and_rank()
-
-        assert num_latent_episodes >= world_size, f'number of ({self.num_latents} latents x {self.episodes_per_latent} episodes) ({num_latent_episodes}) must be greater than world size ({world_size}) for now'
-
-        latent_episode_permutations = list(product(range(num_latents), range(episodes)))
-
-        num_rollouts_per_machine = ceil(num_latent_episodes / world_size)
-
-        for i in range(num_rollouts_per_machine):
-            rollout_id = rank * num_rollouts_per_machine + i
-
-            if rollout_id >= num_latent_episodes:
-                continue
-
-            latent_id, episode_id = latent_episode_permutations[rollout_id]
-
-            # maybe synchronized environment seed
-
-            maybe_seed = None
-            if fix_environ_across_latents:
-                maybe_seed = environment_seeds[episode_id]
-
-            yield latent_id, episode_id, maybe_seed.item()
+        pass
 
     @torch.no_grad()
     def gather_experience_from(
@@ -1817,110 +1044,7 @@ class EPO(Module):
         fix_environ_across_latents = None
     ) -> MemoriesAndCumulativeRewards:
 
-        fix_environ_across_latents = default(fix_environ_across_latents, self.fix_environ_across_latents)
-
-        self.agent.eval()
-
-        invalid_episode = tensor(-1) # will use `episode_id` value of `-1` for the `next_value`, needed for not discarding last reward for generalized advantage estimate
-
-        if not exists(memories):
-            memories = []
-
-        rewards_per_latent_episode = torch.zeros((self.num_latents, self.episodes_per_latent), device = self.device)
-
-        rollout_gen = self.rollouts_for_machine(fix_environ_across_latents)
-
-        for latent_id, episode_id, maybe_seed in tqdm(rollout_gen, desc = 'rollout'):
-
-            time = 0
-
-            # initial state
-
-            reset_kwargs = dict()
-
-            if fix_environ_across_latents:
-                reset_kwargs.update(seed = maybe_seed)
-
-            state, _ = interface_torch_numpy(env.reset, device = self.device)(**reset_kwargs)
-
-            # get latent from pool
-
-            latent = self.agent.unwrapped_latent_gene_pool(latent_id = latent_id) if self.agent.has_latent_genes else None
-
-            # until maximum episode length
-
-            done = tensor(False)
-
-            while time < self.max_episode_length and not done:
-
-                # sample action
-
-                action, log_prob = temp_batch_dim(self.agent.get_actor_actions)(state, latent = latent, sample = True, temperature = self.action_sample_temperature, use_unwrapped_model = True)
-
-                # values
-
-                value = temp_batch_dim(self.agent.get_critic_values)(state, latent = latent, use_ema_if_available = True, use_unwrapped_model = True)
-
-                # get the next state, action, and reward
-
-                state, reward, truncated, terminated, _ = interface_torch_numpy(env.step, device = self.device)(action)
-
-                # diversity reward
-
-                if self.agent.use_diversity_discr and self.agent.has_diversity_discr_warmed_up.item():
-                    with torch.no_grad():
-                        diversity_discr = self.agent.unwrap_model(self.agent.diversity_discr)
-                        diversity_discr.eval()
-
-                        logits = diversity_discr(rearrange(state, '... -> 1 ...'), rearrange(action, '... -> 1 ...'))
-                        log_probs = logits.log_softmax(dim=-1)
-
-                        diversity_reward = log_probs[0, latent_id] + log(tensor(self.agent.num_latents))
-
-                        reward = reward + diversity_reward * self.diversity_reward_weight
-
-                done = truncated or terminated
-
-                # update cumulative rewards per latent, to be used as default fitness score
-
-                rewards_per_latent_episode[latent_id, episode_id] += reward
-
-                # store memories
-
-                memory = Memory(
-                    tensor(episode_id),
-                    state,
-                    tensor(latent_id),
-                    action,
-                    log_prob,
-                    reward,
-                    value,
-                    terminated
-                )
-
-                memory = Memory(*tuple(t.cpu() for t in memory))
-
-                memories.append(memory)
-
-                time += 1
-
-            if not terminated:
-                # add bootstrap value if truncated
-
-                next_value = temp_batch_dim(self.agent.get_critic_values)(state, latent = latent, use_ema_if_available = True, use_unwrapped_model = True)
-
-                memory_for_gae = memory._replace(
-                    episode_id = invalid_episode,
-                    value = next_value.cpu(),
-                    done = tensor(True)
-                )
-
-                memories.append(memory_for_gae)
-
-        return MemoriesAndCumulativeRewards(
-            memories = memories,
-            cumulative_rewards = rewards_per_latent_episode
-        )
+        pass
 
     def forward(
         self,
@@ -1930,14 +1054,4 @@ class EPO(Module):
         seed = None
     ):
 
-        if exists(seed):
-            torch.manual_seed(seed)
-            np.random.seed(seed)
-
-        for _ in tqdm(range(num_learning_cycles), desc = 'learning cycle'):
-
-            memories = self.gather_experience_from(env)
-
-            agent.learn_from(memories)
-
-        print('training complete')
+        pass
